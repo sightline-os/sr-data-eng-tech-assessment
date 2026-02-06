@@ -1,5 +1,4 @@
 from __future__ import annotations
-
 import argparse
 import shutil
 import subprocess
@@ -61,7 +60,10 @@ def transfer(raw_input: str, append: bool) -> None:
     print("▶️  Triggering pipeline: `python -m candidate_pipeline run`")
     sys.stdout.flush()
     proc = subprocess.run(
-        [sys.executable, "-m", "candidate_pipeline", "run"], cwd=str(project_root)
+        [sys.executable, "-m", "candidate_pipeline", "run",
+         "--raw-input", raw_input,
+         "--append", str(append)],
+        cwd=str(project_root)
     )
     if proc.returncode != 0:
         print(f"❌ Pipeline exited non-zero (exit_code={proc.returncode})")
