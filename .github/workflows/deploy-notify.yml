@@ -1,0 +1,41 @@
+name: Deploy Notifications
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Notify Slack - main updated
+        env:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_DEPLOY_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ secrets.SLACK_DEPLOY_CHANNEL_ID }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          PUSHER_NAME: ${{ github.actor }}
+          COMMIT_SHA: ${{ github.sha }}
+          REPO_NAME: ${{ github.repository }}
+          COMPARE_URL: ${{ github.event.compare }}
+        run: |
+          if [ -z "$SLACK_BOT_TOKEN" ] || [ -z "$SLACK_CHANNEL_ID" ]; then
+            echo "Slack secrets (SLACK_DEPLOY_BOT_TOKEN / SLACK_DEPLOY_CHANNEL_ID) not configured, skipping notification."
+            exit 0
+          fi
+
+          COMMIT_LINE=$(printf '%s' "$COMMIT_MSG" | head -n1)
+          SHORT_SHA=$(printf '%s' "$COMMIT_SHA" | cut -c1-7)
+
+          TEXT="🔀 *Main updated* — ${REPO_NAME}"$'\n'"*Pusher:* ${PUSHER_NAME}"$'\n'"*Commit:* ${COMMIT_LINE} (\`${SHORT_SHA}\`)"
+
+          if [ -n "$COMPARE_URL" ]; then
+            TEXT="${TEXT}"$'\n'"<${COMPARE_URL}|View changes>"
+          fi
+
+          PAYLOAD=$(jq -n --arg channel "$SLACK_CHANNEL_ID" --arg text "$TEXT" '{channel: $channel, text: $text}')
+
+          curl -s -X POST -H "Authorization: Bearer $SLACK_BOT_TOKEN" \
+            -H 'Content-type: application/json' \
+            --data "$PAYLOAD" \
+            https://slack.com/api/chat.postMessage
